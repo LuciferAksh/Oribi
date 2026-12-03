@@ -1054,6 +1054,23 @@ def test_numpy_timedelta_samples_keep_nanosecond_precision():
         assert default["columns"][0]["statistics"]["top_values"] == []
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (np.timedelta64(1_000_000, "D"), "PT86400000000S"),
+        (np.timedelta64(-10_000_000_000_001, "ms"), "-PT10000000000.001S"),
+        (np.timedelta64(1_000_000, "3D"), "PT259200000000S"),
+    ],
+    ids=["days", "negative-fraction", "multiple-day-unit"],
+)
+def test_numpy_timedelta_samples_outside_nanosecond_range(value, expected):
+    context = inspect(pd.DataFrame({"samples": [[value]]}))
+
+    exported = context.to_dict(include_values=True)
+    assert exported["columns"][0]["statistics"]["top_values"] == [[[expected], 1]]
+    assert json.loads(context.to_json(include_values=True)) == exported
+
+
 def test_truncated_context_preserves_warnings_for_wide_schema():
     df = pd.DataFrame({f"feature_{i:02d}": [1, 1, 1, 1] for i in range(20)})
     df["revenue"] = [10.0, None, None, None]
